@@ -2,28 +2,34 @@
 
 Giornale personale in italiano dedicato a tecnologia, scienza e cultura digitale. La homepage Hugo mostra l’edizione più recente. Nell’archivio puoi consultare le edizioni precedenti tramite il calendario o l’elenco.
 
-## Avvio con Docker Compose
+## Avvio sul Raspberry Pi con Docker Compose
 
-Dalla radice del repository, con Docker e il plugin Docker Compose:
+Dalla radice del repository, su un Raspberry Pi con Raspberry Pi OS o Debian a 64 bit, Docker Engine e il plugin Docker Compose:
 
 ```sh
 docker compose up --build -d
 ```
 
-Apri [http://localhost:8080/](http://localhost:8080/). Compose genera il sito con Hugo e lo serve tramite Nginx. Al primo avvio Docker scarica le immagini dei due strumenti. Il sito serve i propri asset in locale.
+Apri [http://localhost:8080/](http://localhost:8080/). Il servizio `web` del Compose esistente include Hugo, Nginx, Python, yt-dlp con EJS, Node.js, FFmpeg, whisper.cpp e il modello multilingue `base-q5_1`. La prima build scarica il modello e compila Whisper. Le build successive riusano gli strati Docker già disponibili.
+
+Genera il briefing dentro lo stesso container. Il comando usa la data corrente in Europe/Rome e aggiunge gli Shorts con `config/youtube.yaml`.
+
+```sh
+docker compose exec -T web briefing
+```
+
+Puoi passare `--date AAAA-MM-GG` o `--run-id ID`. Nginx continua a servire l’ultima build valida durante l’aggiornamento. I contenuti delle edizioni, il database SQLite e i log restano nelle cartelle `site/content/daily/`, `data/` e `output/` del repository. Le configurazioni sono montate in sola lettura dal container e puoi modificarle sul Pi. L’avvio di Compose pubblica le edizioni già disponibili. Il comando `briefing` avvia la raccolta per la nuova edizione.
 
 Di default la porta è pubblicata solo su loopback. Per provare il sito da un telefono sulla stessa rete privata, imposta `WEB_HOST` all’indirizzo IP del computer che ospita Docker in un file `.env` nella radice. Puoi impostare anche `WEB_PORT` se la porta 8080 è occupata. Ricrea il container con `docker compose up -d` e apri l’indirizzo del computer dal telefono.
 
-### Deploy su Debian 13
+### Verificare il servizio
 
-Sul server servono Docker Engine e il plugin Docker Compose. Hugo gira nella fase di build del container. Il sito statico e gli asset sono inclusi nell’immagine Nginx.
-
-Dalla radice della copia del repository sul server:
+Dalla radice della copia del repository sul Raspberry Pi:
 
 ```sh
 docker compose version
 docker compose config --quiet
-docker compose up --build -d
+docker compose up --build -d --wait
 docker compose ps
 curl --fail --silent --show-error --output /dev/null http://127.0.0.1:8080/
 ```
@@ -52,6 +58,16 @@ hugo --source site --minify --panicOnWarning
 
 Le edizioni dimostrative sono in [site/content/daily/](site/content/daily/). Ogni file `YYYY-MM-DD.md` usa la stessa data nel nome e nel campo `date`. Il nome del file determina l’URL `/daily/YYYY-MM-DD/`, mentre la data determina l’ordine in homepage, archivio e calendario. Modifica l’articolo principale in [site/content/laboratorio-in-orbita.md](site/content/laboratorio-in-orbita.md).
 
+## Profilo e parole cercate
+
+Apri **Profilo**, a destra del cambio tema. Puoi aggiungere, rinominare e rimuovere categorie e parole chiave. Una categoria può essere usata da sola. **Salva interessi** conferma la scrittura del profilo e avvia la ricerca online. Puoi ricaricare la pagina dopo la conferma. In **Mostra di più** trovi i termini inclusi, i contrari esclusi, i termini aggiuntivi usati per gli Shorts e le relazioni trovate per ciascuna voce. Il prossimo briefing legge gli interessi salvati.
+
+Il profilo parte da [config/interests.yaml](config/interests.yaml). Dopo il primo salvataggio, categorie e parole chiave sono in `data/interests-profile.json`. Il profilo è unico per l’installazione e può essere modificato da chi ha accesso al sito. Compose pubblica il sito su loopback per impostazione predefinita.
+
+I termini sono cercati online nelle voci di Sapere Virgilio e, quando serve, del Wikizionario e di Treccani. Per le locuzioni inglesi il sistema legge anche le traduzioni italiane e può consultare la versione del Wikizionario pubblicata online da Kaikki. Per esempio, `opensource`, `open-source` e `open source` consultano la stessa voce, che riporta «risorsa aperta» e «disponibile». **Mostra di più** collega le voci consultate e indica quando il risultato è parziale o quando manca una relazione. Vengono inviati alle fonti lessicali i nomi delle categorie e le parole chiave. La cache riusa le risposte valide per 24 ore e riprova prima in caso di errore. Google News usa i sinonimi e le traduzioni come alternative e i contrari come esclusioni. Nel ranking RSS e Shorts, un contrario trovato esclude la corrispondenza per la categoria interessata. [Sapere Virgilio](https://sapere.virgilio.it/parole/sinonimi-e-contrari/esplorazione) · [Wikizionario](https://it.wiktionary.org/wiki/open_source) · [Treccani](https://www.treccani.it/vocabolario/esplorazione_%28Sinonimi-e-Contrari%29/) · [Kaikki](https://kaikki.org/itwiktionary/Inglese/meaning/o/op/open%20source.html)
+
+Il server Hugo locale genera le pagine. Per caricare e salvare il profilo e leggere le graduatorie dal browser, avvia il servizio Docker.
+
 ## Generare un’edizione da JSON
 
 Il publisher usa la libreria standard di Python 3.10 o successivo. Dalla radice del repository:
@@ -69,7 +85,7 @@ Lo [schema JSON](backend/schemas/edition.schema.json) descrive un oggetto per gi
 - `featured` è la notizia principale. `stories` contiene le altre notizie, nell’ordine in cui appaiono.
 - Ogni notizia contiene `title`, `category` e `summary`. L’immagine locale `image` è facoltativa. Il campo facoltativo `slug` collega una pagina già presente in `site/content/<slug>.md`.
 - Le notizie RSS aggiungono `source_name`, `original_url` e, quando disponibile, `published_at` in UTC. Le edizioni di questo tipo impostano `kind` a `rss`.
-- `videos` è facoltativo. Ogni clip contiene `title`, `category`, `summary`, `image` e `source`. Le immagini si trovano in `site/static/img/` e le clip MP4 in `site/static/video/`. Nel JSON i percorsi sono relativi a `site/static/`.
+- `videos` è facoltativo. Le clip locali contengono `title`, `category`, `summary`, `image` e `source`. I percorsi sono relativi a `site/static/`. Le schede Shorts usano `title`, `category`, `summary`, `youtube_id` e `source_name`.
 
 Il comando controlla anche che la data esista, gli asset e gli articoli collegati siano presenti e i titoli delle notizie siano distinti. Se la validazione fallisce, restituisce un errore e lascia l’edizione esistente al suo posto. Le edizioni generate usano front matter JSON; Hugo continua a leggere quelle esistenti in TOML.
 
@@ -122,6 +138,62 @@ La pipeline raccoglie i feed, legge l’intera acquisizione da SQLite, salva `ou
 Modifica [config/ranking.yaml](config/ranking.yaml) per scegliere da 10 a 20 notizie, impostare la finestra di recenza, cambiare i pesi e assegnare priorità alle testate. I pesi predefiniti sono 60 per gli interessi, 30 per la recenza e 10 per la fonte. Una parola chiave distinta vale due punti nel titolo o un punto nell’estratto, fino a quattro punti per categoria. La pipeline usa la categoria con più punti e, in caso di parità, preferisce quella rilevata dal feed se coincide. La recenza decresce fino a zero lungo la finestra configurata e vale zero per le notizie senza data. Le priorità delle fonti vanno da 0 a 100.
 
 La selezione esclude le notizie senza parole chiave corrispondenti e quelle che contengono le espressioni in `exclude_keywords`. Riserva un posto alla notizia migliore di ciascuna categoria disponibile, poi riempie i posti rimanenti seguendo il punteggio. Il briefing finale è ordinato per punteggio. Il log elenca punteggio, categoria e titolo per ogni notizia selezionata. Se le notizie pertinenti sono meno del limite configurato, l’edizione contiene solo quelle disponibili.
+
+### Riassunti in italiano con il modello locale
+
+Per abilitare i riassunti, configura [config/summaries.yaml](config/summaries.yaml) e passa il file alla pipeline.
+
+```sh
+docker compose exec -T web briefing --summary-config config/summaries.yaml
+```
+
+Per un’esecuzione con Python sull’host:
+
+```sh
+python3 -m backend.pipeline --date 2026-11-16 --summary-config config/summaries.yaml
+```
+
+La configurazione del progetto punta al servizio llama.cpp del Raspberry Pi via Tailscale e imposta un timeout di 1800 secondi (30 minuti) per richiesta. `timeout_seconds` accetta fino a 3600 secondi. Per usare un altro server, imposta `base_url` all’indirizzo raggiungibile dalla macchina che esegue Python. Imposta `model` al nome esposto dal server e `model_revision` alla quantizzazione o al digest del modello installato.
+
+- Con **llama.cpp** usa `provider: llama_cpp`. Il client invia `reasoning_budget_tokens: 0` nella singola richiesta, così il servizio condiviso può usare le proprie impostazioni per le altre richieste. Il server sul Pi espone `granite-4.0-350m-Q4_K_M` per le prove, con un contesto di 4096 token. [Implementazione in llama.cpp b12359](https://github.com/ggml-org/llama.cpp/blob/b12359/tools/server/server-common.cpp#L1480-L1492)
+- Con **Ollama** usa `provider: ollama`, l’indirizzo del servizio (ad esempio `http://127.0.0.1:11434`) e il nome esatto mostrato da `ollama list`. La richiesta imposta `think: false` e un contesto di 2048 token. [API di Ollama](https://docs.ollama.com/api/chat)
+
+La pipeline calcola punteggi e categorie, ordina e seleziona gli articoli con lo script della Fase 7. Poi invia al modello il titolo e il testo disponibile di un articolo alla volta. Il collettore conserva fino a 2.400 caratteri dal campo RSS `content:encoded` o dalla descrizione estesa per dare al modello più contesto.
+
+Con `enrich_articles: true`, se serve altro testo, la pipeline legge le pagine pubbliche delle testate via HTTPS. Per i risultati Google News cerca una corrispondenza esatta del titolo nel feed pubblicato dalla testata o tra i link della sua homepage. Se raggiunge la pagina dell’articolo, usa i paragrafi dell’articolo o la descrizione pubblica. Imposta `enrich_articles: false` per usare solo i dati RSS già raccolti.
+
+Le notizie senza testo utile conservano il collegamento originale. Se il modello giudica il testo insufficiente o restituisce una risposta invalida, troncata o con numeri assenti dalla fonte, resta l’estratto iniziale della scheda. Se il server è irraggiungibile o scade `timeout_seconds`, la pipeline usa gli estratti RSS per gli articoli rimanenti e prosegue con la pubblicazione. Lingua e fedeltà alla fonte si valutano nel collaudo editoriale.
+
+Il file `output/edition-summaries-YYYY-MM-DD.json` riporta ID dell’acquisizione, modello, punteggio e esito per articolo. `input_source` e `input_chars` indicano provenienza e quantità del testo inviato. `enrichment` riporta l’esito dell’eventuale recupero. Puoi aggiungere `--run-id ID` per rigenerare e pubblicare un’acquisizione già salvata. Il comando senza `--summary-config` usa gli estratti RSS.
+
+### Shorts YouTube nel briefing
+
+La Fase 9 monitora Breaking Italy, Geopop, Link4Universe, Barbascura X e andreagaleazzi. Modifica [config/youtube.yaml](config/youtube.yaml) per cambiare i canali, gli alias per categoria, la finestra di pubblicazione e i limiti. Per ciascun canale usa handle e ID YouTube. Il collettore verifica entrambi tramite la scheda pubblica Shorts e accetta soltanto le voci restituite come Shorts da quella scheda.
+
+Il servizio Docker include [yt-dlp](https://github.com/yt-dlp/yt-dlp#installation) con `yt-dlp-ejs`, Node.js e FFmpeg. La raccolta usa al massimo otto voci per canale e una finestra di 48 ore. Se YouTube non risponde, usa i dati recenti già in SQLite e prosegue con le notizie RSS.
+
+La pipeline conserva i sottotitoli con timestamp quando disponibili e usa [whisper.cpp](https://github.com/ggml-org/whisper.cpp) con [`ggml-base-q5_1.bin`](https://huggingface.co/ggerganov/whisper.cpp/blob/main/ggml-base-q5_1.bin) come fallback sull’audio accessibile in ordine di pertinenza iniziale. Per impostazione predefinita assegna tre thread, al massimo 600 secondi di audio per briefing e 300 secondi di elaborazione Whisper per singolo Short. Il comando `briefing` serializza la raccolta per contenere il carico sul Pi. Imposta `audio_budget_seconds: 0` per usare metadati e sottotitoli. Puoi aggiungere `--summary-config config/summaries.yaml` per i riassunti RSS con il servizio configurato, dopo la trascrizione degli Shorts.
+
+Il ranking assegna fino a 65 punti alla pertinenza, 15 alle fonti, 15 alla recenza e 5 alla priorità del canale. Un termine distinto vale tre punti nel parlato, due nel titolo o uno nella descrizione. Sei punti per categoria saturano la pertinenza, che con i soli metadati vale al massimo 32,5.
+
+Il collettore apre i link citati e legge il testo disponibile nelle pagine pubbliche HTTPS, seguendo i reindirizzamenti pubblici. Estrae titolo, descrizione e paragrafi dalle pagine HTML e legge anche il testo semplice. Confronta ogni pagina con il titolo, il contesto del link e il parlato dello Short. Quando servono, consulta i titoli equivalenti delle voci Wikipedia per confrontare alcune fonti in altre lingue. Una pagina pertinente vale **7,5 punti**. Un passaggio riscontrato di almeno otto parole consecutive del parlato vale **15 punti**. Conta la fonte con più punti. Link promozionali, pagine non accessibili, formati privi di testo leggibile e pagine senza riscontri pertinenti valgono zero.
+
+Ogni briefing può aprire fino a 32 pagine nuove, in parallelo a gruppi di quattro. SQLite conserva il testo analizzato per riusarlo entro 24 ore. Una rigenerazione con `--run-id` può riusare le pagine già acquisite. I punti misurano la corrispondenza testuale. Il briefing mostra fino a tre Shorts da 55 punti in su, con un massimo di uno per canale. Titoli molto simili o il medesimo articolo citato e riscontrato nello stesso briefing fanno selezionare il candidato con più punti.
+
+Il log `output/edition-shorts-YYYY-MM-DD.json` riporta gli esiti per canale, i riferimenti trovati, i termini abbinati con i relativi timestamp e il motivo di selezione o esclusione. I riferimenti comprendono URL, DOI e attribuzioni a testate riconoscibili nell’acquisizione RSS. Il database conserva il titolo, la descrizione e la trascrizione completa disponibile. Con `--run-id ID` la pipeline usa la cache Shorts per la finestra dell’acquisizione RSS indicata.
+
+```sh
+docker compose exec -T web python3 -m backend.shorts --report output/edition-shorts-AAAA-MM-GG.json
+docker compose exec -T web python3 -m backend.shorts ID_DEL_VIDEO
+```
+
+Sul sito, apri **Graduatoria Shorts** nella sezione **Da guardare** di un’edizione. La pagina mostra tutti i candidati registrati per quella data, anche sotto soglia, con link al video, provenienza del parlato, componenti del punteggio e motivi della decisione. Il dettaglio include timestamp e riferimenti. Per ogni link analizzato mostra la pagina consultata, il testo letto in caratteri, i riscontri e i punti. Le graduatorie archiviate riportano gli esiti acquisiti per la rispettiva edizione.
+
+Per misurare il carico sul Pi, metti un campione WAV mono a 16 kHz in `data/prova.wav`. Puoi ripetere la misura con campioni da uno, cinque e dieci minuti.
+
+```sh
+docker compose exec -T web /usr/bin/time -v whisper-cli -ng -t 3 -l it -m models/ggml-base-q5_1.bin -f data/prova.wav
+```
 
 ## Consultare SQLite e rigenerare un briefing
 

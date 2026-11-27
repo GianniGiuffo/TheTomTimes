@@ -1,0 +1,40 @@
+{{ define "main" }}
+  <section class="front-page utility-page" aria-labelledby="profile-title">
+    <h1 id="profile-title">I tuoi interessi</h1>
+    <p class="edition-description">Modifica le categorie e le parole chiave del prossimo briefing.</p>
+    <p class="utility-status" id="profile-status" role="status">Caricamento del profilo…</p>
+    <form id="profile-form" hidden>
+      <div class="interest-list" id="interest-list"></div>
+      <div class="form-actions">
+        <button class="subtle-button" type="button" id="add-interest">Aggiungi categoria</button>
+        <button class="primary-button" type="submit">Salva interessi</button>
+      </div>
+    </form>
+    <noscript><p>Attiva JavaScript per modificare il profilo.</p></noscript>
+  </section>
+
+  <template id="interest-template">
+    <fieldset class="interest-card">
+      <legend>Interesse</legend>
+      <div class="interest-heading">
+        <label>Categoria <input class="interest-category" required maxlength="48"></label>
+        <button class="text-button remove-interest" type="button">Rimuovi categoria</button>
+      </div>
+      <div class="keywords-list"></div>
+      <button class="text-button add-keyword" type="button">Aggiungi parola chiave</button>
+      <details class="interest-details">
+        <summary>Mostra di più</summary>
+        <div class="interest-vocabulary"></div>
+      </details>
+    </fieldset>
+  </template>
+  <template id="keyword-template">
+    <div class="keyword-row">
+      <label><span class="visually-hidden">Parola chiave</span><input required maxlength="48" placeholder="Parola chiave"></label>
+      <button class="text-button" type="button" aria-label="Rimuovi questa parola chiave">Rimuovi</button>
+    </div>
+  </template>
+  {{ with resources.Get "js/profile.js" | minify | fingerprint }}
+    <script src="{{ .RelPermalink }}" defer></script>
+  {{ end }}
+{{ end }}

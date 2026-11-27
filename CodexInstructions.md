@@ -155,7 +155,9 @@ Principali eventi mondiali, geopolitica e innovazioni importanti.
 
 Questi valori sono esempi iniziali e dovranno essere modificabili senza alterare il codice.
 
-L'interpretazione semantica degli interessi verrà introdotta solamente nella fase dedicata all'AI.
+Il profilo personale si apre dall'intestazione del sito e consente di aggiungere, modificare e rimuovere categorie e parole chiave. Il prossimo briefing usa gli interessi salvati.
+
+L'espansione lessicale cerca online sinonimi e contrari della categoria e delle singole parole chiave. La ricerca e il ranking usano le inclusioni e le esclusioni per categoria. Il profilo mostra i termini effettivi e le fonti consultate con **Mostra di più**, aggiornati a ogni salvataggio. L'interpretazione semantica del contesto tramite un modello resta una funzione della fase AI.
 
 ---
 
@@ -939,37 +941,36 @@ Le notizie pubblicate devono essere più pertinenti, meglio organizzate e accomp
 
 ## FASE 9 — Integrazione dei video YouTube
 
-**Obiettivo:** aggiungere contenuti multimediali provenienti da canali selezionati.
+**Obiettivo:** selezionare Shorts informativi dai canali Breaking Italy, Geopop, Link4Universe, Barbascura X e andreagaleazzi.
 
 ### Implementare
 
 - Configurazione `youtube.yaml`.
-- Monitoraggio dei canali.
-- Recupero dei metadati tramite metodi ufficiali disponibili.
-- Gestione delle quote API.
-- Caching degli ID già elaborati.
-- Distinzione tra video lunghi e brevi.
-- Identificazione prudente degli Shorts.
-- Valutazione dei contenuti tramite il sistema di ranking esistente.
-- Sezione video funzionante nel sito.
-- Embed YouTube o anteprime con collegamento.
+- Monitorare la scheda Shorts di ogni canale con yt-dlp e verificare l'ID del canale e gli URL delle singole voci.
+- Recuperare titolo, descrizione, data, durata, riferimenti e sottotitoli disponibili con timestamp. Applicare limiti alle richieste e conservare i dati per ID in SQLite.
+- Trascrivere l'audio acquisibile con whisper.cpp e il modello multilingue `base-q5_1` sul Raspberry Pi 4 quando mancano i sottotitoli. Usare un lavoro per volta con tre thread e un budget predefinito di 600 secondi di audio per briefing.
+- Riutilizzare categorie e interessi del ranking RSS con pesi dedicati a pertinenza, fonti, recenza e priorità del canale.
+- Pubblicare fino a tre Shorts idonei nella sezione video di Hugo, con anteprima e link a YouTube.
+- Collegare ogni edizione alla graduatoria del giorno, con tutti i candidati, punteggi, motivi di selezione o esclusione e link ai video.
+- Aprire i link citati, leggere il testo pubblico disponibile e assegnare i punti delle fonti in base alla pertinenza della pagina al video. La graduatoria riporta l'esito dell'analisi e i riscontri.
 
 ### Risultato atteso
 
-Il sito deve mostrare video recenti e pertinenti provenienti da canali YouTube selezionati.
+Il sito mostra Shorts recenti e pertinenti. SQLite e il log di selezione rendono disponibili metadati, trascrizione, riferimenti e punteggio per l’analisi.
 
 ### Criteri di completamento
 
 - Recupero reale verificato.
-- Embed funzionanti.
-- Nessun ID duplicato.
-- Quote monitorate.
-- Il sito funziona anche se l'API non risponde.
+- Anteprime e collegamenti a YouTube funzionanti.
+- Esclusione dei video brevi assenti dalla scheda Shorts e deduplicazione per ID.
+- Limiti di acquisizione e di trascrizione verificati.
+- Il sito funziona anche se YouTube non risponde.
 
 ### NON implementare
 
 - Ricerca dinamica di video collegati alle notizie.
 - Instagram.
+- OCR sui fotogrammi.
 
 **Fermarsi qui e attendere approvazione.**
 

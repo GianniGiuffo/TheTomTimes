@@ -38,21 +38,25 @@ def load_interest_config(path):
         raise ValueError("window_hours: usa un intero tra 1 e 168")
     if type(limit) is not int or not 1 <= limit <= 100:
         raise ValueError("max_results_per_query: usa un intero tra 1 e 100")
-    if not isinstance(config["interests"], list) or not config["interests"]:
+    validate_interests(config["interests"])
+    return config
+
+
+def validate_interests(interests, *, allow_empty_keywords=False):
+    if not isinstance(interests, list) or not interests:
         raise ValueError("interests: indica almeno una categoria")
 
-    for interest in config["interests"]:
+    for interest in interests:
         validate_keys(interest, "interesse", {"category", "keywords"})
         category = interest["category"]
         validate_text(category, "category")
         keywords = interest["keywords"]
-        if not isinstance(keywords, list) or not keywords:
+        if not isinstance(keywords, list) or (not keywords and not allow_empty_keywords):
             raise ValueError(f"{category}: keywords deve contenere almeno una voce")
         for keyword in keywords:
             validate_text(keyword, f"{category}.keywords")
             if '"' in keyword:
                 raise ValueError(f"{category}.keywords: usa i termini senza virgolette doppie")
-    return config
 
 
 def search_sources(config):
@@ -63,9 +67,10 @@ def search_sources(config):
     sources = []
     for interest in config["interests"]:
         category = interest["category"]
-        keywords = interest["keywords"]
+        keywords = interest.get("include", interest["keywords"])
         terms = " OR ".join(f'"{term.strip()}"' for term in dict.fromkeys(keywords))
-        query = f"({terms}) when:{window}h"
+        exclusions = "".join(f' -"{term}"' for term in interest.get("exclude", []))
+        query = f"({terms}){exclusions} when:{window}h"
         params = urlencode({"q": query, "hl": language, "gl": region, "ceid": f"{region}:{language}"})
         sources.append({
             "name": "Google News",

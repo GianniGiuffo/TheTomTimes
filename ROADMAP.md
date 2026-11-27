@@ -1,6 +1,6 @@
 # Roadmap
 
-**Fase corrente** · Valutazione dei modelli prima della Fase 8  
+**Fase corrente** · 8 — Riassunti in italiano con un modello locale\
 **Fasi approvate** · 1 — Creazione del sito Hugo, 2 — Archivio giornaliero e calendario, 3 — Primo generatore Python → Hugo, 4 — Primo collettore RSS reale, 5 — Database SQLite e deduplicazione, 6 — Ricerca dinamica per interessi, 7 — Prima selezione automatica senza AI
 
 | Fase | Obiettivo | Stato |
@@ -12,8 +12,8 @@
 | 5 | Database SQLite e deduplicazione | Completata e approvata |
 | 6 | Ricerca dinamica per interessi | Completata e approvata |
 | 7 | Prima selezione automatica senza AI | Completata e approvata |
-| 8 | Introduzione dell’intelligenza artificiale | Non iniziata. Selezione del modello in valutazione. |
-| 9 | Integrazione dei video YouTube | Non iniziata |
+| 8 | Riassunti con un modello locale | Implementata e verificata in locale. In attesa di approvazione. |
+| 9 | Selezione di Shorts YouTube | Implementata e verificata in locale. Collaudo sul Raspberry Pi da completare. |
 | 10 | Ricerca YouTube per argomenti e notizie correlate | Non iniziata |
 | 11 | Integrazione Instagram | Non iniziata |
 | 12 | Automazione quotidiana | Non iniziata |
@@ -29,7 +29,7 @@
 
 - Con Docker Compose v5.7.0 sul motore Linux amd64 di Docker Desktop sono passati `docker compose config --quiet` e `docker compose up --build -d --wait`.
 - Nginx ha restituito HTTP 200 per homepage, articolo e dieci asset con tipi MIME corretti. Entrambe le clip hanno risposto HTTP 206 alle richieste parziali.
-- Le immagini di base pubblicano manifest per Linux amd64 e arm64. Il deploy sul server Debian 13 resta da effettuare seguendo il [README](README.md#deploy-su-debian-13).
+- Le immagini di base pubblicano manifest per Linux amd64 e arm64. L’avvio e il collaudo sul Raspberry Pi seguono il [README](README.md#avvio-sul-raspberry-pi-con-docker-compose).
 
 ## Fase 2
 
@@ -69,6 +69,25 @@
 
 ## Valutazione prima della Fase 8
 
-- Il confronto locale usa estratti controllati per verificare classificazione, JSON e riassunti italiani. La scelta del modello dipende dal risultato qualitativo e dalle misure sul Raspberry Pi 4. [Protocollo e risultati](docs/valutazione-modelli.md)
+- Il confronto locale ha verificato classificazione, JSON e riassunti italiani con estratti controllati. L’utente ha scelto LFM2.5-2.6B Q4_K_M, già installato sul Raspberry Pi 4. [Protocollo e risultati](docs/valutazione-modelli.md)
+
+## Fase 8
+
+- Lo script della Fase 7 calcola pertinenza, categoria, punteggio e selezione. La pipeline può inviare al modello solo titolo ed estratto delle notizie selezionate, una alla volta. Timeout e risposte scartate attivano il recupero dell’estratto RSS. Il log per edizione registra modello, revisione ed esito per notizia. [Configurazione dei riassunti](README.md#riassunti-in-italiano-con-il-modello-locale)
+- Ventotto test passati su Windows e in un container Debian 13. Docker Compose ha servito l’edizione rigenerata, l’archivio e due edizioni precedenti. Il confronto con il briefing RSS ha verificato che il modello cambia solo il riassunto.
+- Con llama.cpp e LFM2.5-2.6B Q4_K_M il prompt scelto ha prodotto sei risposte in italiano su sei estratti NASA. Una conteneva un errore nella resa del nome di Andromeda. Ollama è verificato con risposte di test. La durata di un briefing e la memoria disponibile sul Raspberry Pi 4 restano da misurare.
+
+## Fase 9
+
+- La pipeline opzionale legge le schede Shorts dei cinque canali configurati, archivia metadati e trascrizioni in SQLite e assegna fino a tre posti nell’edizione. Il fallback usa whisper.cpp con `base-q5_1`, tre thread e 600 secondi di audio per briefing.
+- Il 18 novembre 2026 sono state verificate 40 voci dalle cinque schede Shorts. Nove rientravano nelle 48 ore e per tutte sono stati recuperati i sottotitoli automatici. Nella prova con i soli dati YouTube nessuna ha raggiunto 55/100. La build Hugo di prova ha verificato anteprima e collegamento con una scheda di collaudo.
+- Il servizio `web` nel Compose esistente include il publisher, yt-dlp, FFmpeg e Whisper. Il comando `briefing` aggiorna il sito dallo stesso container. Restano da misurare durata e memoria sul Raspberry Pi 4. [Avvio e collaudo](README.md#avvio-sul-raspberry-pi-con-docker-compose)
+- Il collaudo del Compose su Linux amd64 ha verificato la pubblicazione di uno Short di prova, la persistenza al riavvio e il mantenimento del sito dopo una build Hugo fallita. La stessa immagine ha recuperato i sottotitoli di uno Short reale e trascritto un campione con Whisper.
+- La build Linux ARM64 è riuscita in emulazione. Hugo e Nginx hanno superato il controllo. Whisper ha trascritto un campione di cinque secondi con un thread e contesto audio ridotto. La prova con il profilo standard ha superato il limite di 65 secondi imposto al collaudo in emulazione.
+- Il profilo del sito salva categorie e parole chiave in `data/interests-profile.json` e avvia poi la ricerca online su Sapere Virgilio, Wikizionario, Treccani e Kaikki. Ogni edizione RSS collega la graduatoria Shorts della sua data, con punteggi ed esiti di tutti i candidati. [Profilo e termini di ricerca](README.md#profilo-e-parole-cercate)
+- Verificati in Chrome a 390 e 1440 px il salvataggio e il ricaricamento del profilo, l’aggiornamento delle inclusioni ed esclusioni e la graduatoria del 18 novembre con tutti e nove i candidati. Passati 43 test Python e la build del Compose per Linux ARM64.
+- Il ranking legge il testo delle pagine citate prima di assegnare i punti delle fonti. La graduatoria mostra pagina consultata, pertinenza e riscontri, distinguendo riferimenti promozionali e pagine prive di testo leggibile. [Punteggio delle fonti](README.md#shorts-youtube-nel-briefing)
+- La prova sui link reali ha assegnato 7,5 punti all’articolo citato da Breaking Italy sul riconoscimento legale dell’amicizia e zero alla campagna promozionale citata dallo Short sul drone. Passati 48 test Python, il collaudo del profilo online in Docker e la build Linux ARM64.
+- Verificati in Firefox il salvataggio anche con `Content-Type: text/plain`, il ricaricamento con la ricerca ancora in corso, la modifica e la rimozione degli interessi dopo il riavvio del container. La voce `opensource` restituisce «risorsa aperta» e «disponibile». Passati 49 test Python.
 
 I requisiti di ciascuna fase sono in [CodexInstructions.md](CodexInstructions.md).

@@ -9,7 +9,7 @@ from contextlib import closing
 from datetime import datetime, timedelta
 from difflib import SequenceMatcher
 from pathlib import Path
-from urllib.parse import unquote_plus, urlunsplit
+from urllib.parse import unquote_plus, urlsplit, urlunsplit
 
 from backend.main import SITE_DIR, validate_date, validate_edition, validate_web_url, write_if_changed
 
@@ -51,6 +51,24 @@ MIGRATIONS = (
     (
         "UPDATE articles SET host = substr(host, 5) WHERE host LIKE 'www.%'",
         "CREATE INDEX articles_host_title_date ON articles(host, title_key, published_at)",
+    ),
+    (
+        """CREATE TABLE youtube_shorts (
+            video_id TEXT PRIMARY KEY,
+            channel TEXT NOT NULL,
+            published_at TEXT NOT NULL,
+            checked_at TEXT NOT NULL,
+            metadata TEXT NOT NULL,
+            transcript TEXT
+        )""",
+        "CREATE INDEX youtube_shorts_channel_date ON youtube_shorts(channel, published_at)",
+    ),
+    (
+        """CREATE TABLE youtube_source_pages (
+            url TEXT PRIMARY KEY,
+            checked_at TEXT NOT NULL,
+            page TEXT NOT NULL
+        )""",
     ),
 )
 
@@ -150,7 +168,7 @@ def store_run(path, day, now, cards, source_results):
             ordered = sorted(cards, key=lambda item: item.get("published_at", ""), reverse=True)
             # When both feeds carry an article, store its direct link first.
             for position, entry in sorted(enumerate(ordered), key=lambda pair: "_publisher_url" in pair[1]):
-                card = {key: value for key, value in entry.items() if key != "_publisher_url"}
+                card = entry
                 publisher = entry.get("_publisher_url")
                 url = normalize_url(card["original_url"])
                 existing = db.execute("SELECT article_id FROM article_urls WHERE url = ?", (url,)).fetchone()
@@ -171,6 +189,12 @@ def store_run(path, day, now, cards, source_results):
                         ).lastrowid
                         new += 1
                     db.execute("INSERT INTO article_urls(url, article_id) VALUES (?, ?)", (url, article_id))
+                if source_text := card.get("_rss_text"):
+                    db.execute(
+                        "UPDATE articles SET card = json_set(card, '$._rss_text', ?) WHERE id = ? "
+                        "AND coalesce(length(json_extract(card, '$._rss_text')), 0) < ?",
+                        (source_text, article_id, len(source_text)),
+                    )
                 seen[article_id] = min(position, seen.get(article_id, position))
             db.executemany(
                 "INSERT INTO acquisitions(run_id, article_id, position) VALUES (?, ?, ?)",
@@ -180,13 +204,19 @@ def store_run(path, day, now, cards, source_results):
     return run_id, new, len(seen)
 
 
-def read_cards(db, run_id):
+def read_cards(db, run_id, *, include_summary_sources=False):
     for row in db.execute(
-        "SELECT a.card FROM acquisitions AS ac JOIN articles AS a ON a.id = ac.article_id "
+        "SELECT a.card, a.host FROM acquisitions AS ac JOIN articles AS a ON a.id = ac.article_id "
         "WHERE ac.run_id = ? ORDER BY ac.position",
         (run_id,),
     ):
-        yield json.loads(row["card"])
+        card = json.loads(row["card"])
+        if include_summary_sources:
+            if urlsplit(card["original_url"]).hostname == "news.google.com" and row["host"] != "news.google.com":
+                card.setdefault("_publisher_url", f"https://{row['host']}/")
+            yield card
+        else:
+            yield {key: value for key, value in card.items() if not key.startswith("_")}
 
 
 def read_edition(path, day, run_id=None):
@@ -226,7 +256,7 @@ def format_edition(day, selected):
     }
 
 
-def read_acquisition(path, day, run_id):
+def read_acquisition(path, day, run_id, *, include_summary_sources=False):
     with closing(connect(path)) as db:
         row = db.execute(
             "SELECT collected_at FROM collection_runs WHERE id = ? AND edition_date = ?",
@@ -234,7 +264,8 @@ def read_acquisition(path, day, run_id):
         ).fetchone()
         if row is None:
             raise ValueError("Acquisizione assente per la data indicata.")
-        return datetime.fromisoformat(row["collected_at"]), list(read_cards(db, run_id))
+        cards = list(read_cards(db, run_id, include_summary_sources=include_summary_sources))
+        return datetime.fromisoformat(row["collected_at"]), cards
 
 
 def inspect(path, day, limit, run_id=None):
@@ -256,8 +287,8 @@ def inspect(path, day, limit, run_id=None):
         return result
 
 
-def export_edition(edition, day, output):
-    validate_edition(edition, day, SITE_DIR)
+def export_edition(edition, day, output, site_dir=SITE_DIR):
+    validate_edition(edition, day, site_dir)
     payload = (json.dumps(edition, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
     return write_if_changed(output, payload)
 

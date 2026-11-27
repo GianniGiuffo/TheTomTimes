@@ -13,6 +13,7 @@ SITE_DIR = Path(__file__).resolve().parents[1] / "site"
 DATE_PATTERN = r"[0-9]{4}-[0-9]{2}-[0-9]{2}"
 IMAGE_PATTERN = r"img/(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\.(?:webp|avif|png|jpg|jpeg|gif)"
 VIDEO_PATTERN = r"video/(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\.mp4"
+YOUTUBE_ID = r"[A-Za-z0-9_-]{11}"
 SLUG_PATTERN = r"[a-z0-9]+(?:-[a-z0-9]+)*"
 CARD_FIELDS = frozenset({"title", "category", "summary"})
 STORY_METADATA = frozenset({"original_url", "source_name", "published_at"})
@@ -85,7 +86,12 @@ def validate_file(value, pattern, root, location, suffix=""):
 
 
 def validate_card(card, location, site_dir, *, video=False):
-    if video:
+    youtube = video and isinstance(card, dict) and "youtube_id" in card
+    if youtube:
+        validate_keys(card, location, CARD_FIELDS | {"youtube_id", "source_name"})
+        if not isinstance(card["youtube_id"], str) or not re.fullmatch(YOUTUBE_ID, card["youtube_id"]):
+            raise ValueError(f"{location}.youtube_id: ID YouTube non valido")
+    elif video:
         validate_keys(card, location, CARD_FIELDS | {"image", "source"})
     else:
         validate_keys(card, location, CARD_FIELDS, STORY_METADATA | {"image", "slug"})
@@ -93,7 +99,7 @@ def validate_card(card, location, site_dir, *, video=False):
         validate_text(card[field], f"{location}.{field}")
     if "image" in card:
         validate_file(card["image"], IMAGE_PATTERN, site_dir / "static", f"{location}.image")
-    if video:
+    if video and not youtube:
         validate_file(card["source"], VIDEO_PATTERN, site_dir / "static", f"{location}.source")
     if "slug" in card:
         validate_file(card["slug"], SLUG_PATTERN, site_dir / "content", f"{location}.slug", ".md")
@@ -121,6 +127,9 @@ def validate_edition(edition, selected_date, site_dir):
             raise ValueError(f"{field}: è richiesto un array JSON")
         for index, card in enumerate(cards):
             validate_card(card, f"{field}[{index}]", site_dir, video=field == "videos")
+    ids = [card["youtube_id"] for card in edition.get("videos", []) if "youtube_id" in card]
+    if len(set(ids)) != len(ids):
+        raise ValueError("videos: ID YouTube duplicato")
 
     news = [edition["featured"], *edition["stories"]]
     titles = {" ".join(card["title"].split()).casefold() for card in news}

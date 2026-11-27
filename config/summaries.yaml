@@ -1,0 +1,6 @@
+provider: llama_cpp
+base_url: https://rack-pi.taila86e78.ts.net:8458
+model: granite-4.0-350m-Q4_K_M
+model_revision: Q4_K_M
+timeout_seconds: 1800
+enrich_articles: true

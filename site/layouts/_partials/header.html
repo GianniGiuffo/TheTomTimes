@@ -12,12 +12,15 @@
         {{ if not .IsHome }}{{ $sectionURL = $home }}{{ end }}
       {{ end }}
       {{ if and $edition $edition.Params.stories }}<a href="{{ $sectionURL }}#notizie">Notizie</a>{{ end }}
-      {{ if and $edition $edition.Params.videos }}<a href="{{ $sectionURL }}#video">Video</a>{{ end }}
+      {{ if and $edition (or $edition.Params.videos (eq $edition.Params.kind "rss")) }}<a href="{{ $sectionURL }}#video">Video</a>{{ end }}
       <a href="{{ $archive.RelPermalink }}"{{ if .Eq $archive }} aria-current="page"{{ end }}>Archivio</a>
     </nav>
-    <button class="theme-toggle" type="button" aria-label="Cambia tema" hidden>
-      <span class="theme-sun" aria-hidden="true">☼</span>
-      <span class="theme-moon" aria-hidden="true">☾</span>
-    </button>
+    <div class="header-actions">
+      <button class="theme-toggle" type="button" aria-label="Cambia tema" hidden>
+        <span class="theme-sun" aria-hidden="true">☼</span>
+        <span class="theme-moon" aria-hidden="true">☾</span>
+      </button>
+      <a class="profile-link" href="{{ (site.GetPage "/profilo").RelPermalink }}"{{ if eq .Type "profile" }} aria-current="page"{{ end }}>Profilo</a>
+    </div>
   </div>
 </header>

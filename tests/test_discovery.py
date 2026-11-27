@@ -98,5 +98,5 @@ class DiscoveryTest(unittest.TestCase):
             db.execute("INSERT INTO articles(host, title_key, card) VALUES ('www.example.com', 'titolo', '{}')")
         self.assertEqual(inspect(self.db, None, 1)["articles_total"], 1)
         with closing(sqlite3.connect(self.db)) as db:
-            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 2)
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], len(MIGRATIONS))
             self.assertEqual(db.execute("SELECT host FROM articles").fetchone()[0], "example.com")

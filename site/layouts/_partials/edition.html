@@ -64,12 +64,29 @@
 
   {{ end }}
 
-  {{ if $edition.Params.videos }}
+  {{ if or $edition.Params.videos (eq $edition.Params.kind "rss") }}
   <section class="video-section" id="video" aria-labelledby="video-title">
+    <div class="section-heading">
     <h2 class="section-title" id="video-title">Da guardare</h2>
+    {{ if eq $edition.Params.kind "rss" }}
+      <a class="read-link" href="{{ (site.GetPage "/graduatoria-shorts").RelPermalink }}?data={{ $date.Format "2006-01-02" }}">Graduatoria Shorts <span aria-hidden="true">→</span></a>
+    {{ end }}
+    </div>
     <div class="video-grid">
       {{ range $edition.Params.videos }}
         <article class="story">
+          {{ if .youtube_id }}
+          {{ $url := printf "https://www.youtube.com/shorts/%s" .youtube_id }}
+          <a href="{{ $url }}" aria-label="Guarda su YouTube: {{ .title }}">
+            <img src="https://i.ytimg.com/vi/{{ .youtube_id }}/hqdefault.jpg" alt="" loading="lazy">
+          </a>
+          <div class="card-copy">
+            <p class="category">{{ .category }} <span aria-hidden="true">/</span> {{ .source_name }}</p>
+            <h3>{{ .title }}</h3>
+            <p>{{ .summary }}</p>
+            <a class="read-link" href="{{ $url }}">Guarda lo Short <span aria-hidden="true">↗</span></a>
+          </div>
+          {{ else }}
           <video controls playsinline preload="none" poster="{{ .image | relURL }}" aria-label="{{ .title }}">
             <source src="{{ .source | relURL }}" type="video/mp4">
             <a href="{{ .source | relURL }}">Apri il video</a>
@@ -79,6 +96,7 @@
             <h3>{{ .title }}</h3>
             <p>{{ .summary }}</p>
           </div>
+          {{ end }}
         </article>
       {{ end }}
     </div>

@@ -1,6 +1,19 @@
 services:
   web:
     build:
-      context: ./site
+      context: .
+      dockerfile: site/Dockerfile
+    init: true
+    restart: unless-stopped
     ports:
       - "${WEB_HOST:-127.0.0.1}:${WEB_PORT:-8080}:80"
+    volumes:
+      - ./config:/app/config:ro
+      - ./data:/app/data
+      - ./output:/app/output
+      - ./site/content/daily:/app/site/content/daily
+    healthcheck:
+      test: ["CMD", "python3", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1/', timeout=3).close(); urlopen('http://127.0.0.1/api/health', timeout=3).close()"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s

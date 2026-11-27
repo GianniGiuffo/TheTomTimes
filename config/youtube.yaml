@@ -1,0 +1,32 @@
+channels:
+  - name: Breaking Italy
+    handle: breakingitaly
+    id: UC4V3oCikXeSqYQr0hBMARwg
+  - name: Geopop
+    handle: geopop
+    id: UCx7EWheHmjCW3vX8K2d09vg
+  - name: Link4Universe
+    handle: link4universe
+    id: UCHRTziAevLPgAE9Y5VhSs5g
+  - name: Barbascura X
+    handle: BarbascuraX
+    id: UCH-y44M0pvwaZx2rTq0rJoQ
+  - name: andreagaleazzi
+    handle: andreagaleazziverificato
+    id: UC5yXB_ThsufRJYMRlzIGoeQ
+window_hours: 48
+shorts_per_channel: 8
+edition_size: 3
+minimum_score: 55
+aliases:
+  Tecnologia: [hardware, cybersecurity, programmazione, smartphone, android, iphone]
+  Intelligenza artificiale: [AI locale, LLM, inferenza, modello generativo]
+  Gaming: [game development, Unity, motore grafico]
+  Scienza: [astronomia, missione spaziale, telescopio, satellite, terremoto, vulcano]
+  Attualità: [politica estera, Unione europea, immigrazione, migranti]
+whisper:
+  executable: whisper-cli
+  model: models/ggml-base-q5_1.bin
+  threads: 3
+  audio_budget_seconds: 600
+  timeout_seconds: 300

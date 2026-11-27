@@ -1,0 +1,17 @@
+{{ define "main" }}
+  <section class="front-page utility-page" aria-labelledby="shorts-title">
+    <a class="read-link" id="shorts-edition" href="{{ (site.GetPage "/daily").RelPermalink }}">← Archivio delle edizioni</a>
+    <h1 id="shorts-title">Graduatoria Shorts</h1>
+    <p class="edition-description" id="shorts-date"></p>
+    <p class="utility-status" id="shorts-status" role="status">Caricamento della graduatoria…</p>
+    <details class="channel-summary" id="shorts-channels" hidden>
+      <summary>Raccolta per canale</summary>
+      <ul></ul>
+    </details>
+    <ol class="shorts-rank" id="shorts-results"></ol>
+    <noscript><p>Attiva JavaScript per consultare la graduatoria.</p></noscript>
+  </section>
+  {{ with resources.Get "js/shorts.js" | minify | fingerprint }}
+    <script src="{{ .RelPermalink }}" defer></script>
+  {{ end }}
+{{ end }}

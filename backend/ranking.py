@@ -48,7 +48,9 @@ def load_ranking(path):
 
 def score_stories(cards, interests, config, collected_at):
     phrases = [
-        (interest["category"], {key for term in interest["keywords"] if (key := title_key(term))})
+        (interest["category"],
+         {key for term in interest.get("include", interest["keywords"]) if (key := title_key(term))},
+         {key for term in interest.get("exclude", []) if (key := title_key(term))})
         for interest in interests
     ]
     excluded = [title_key(term) for term in config.get("exclude_keywords", [])]
@@ -63,9 +65,10 @@ def score_stories(cards, interests, config, collected_at):
             continue
         matches = [
             (sum(2 if f" {term} " in title else int(f" {term} " in summary) for term in terms), category)
-            for category, terms in phrases
+            for category, terms, antonyms in phrases
+            if not any(f" {term} " in title or f" {term} " in summary for term in antonyms)
         ]
-        relevance, category = max(matches, key=lambda match: (match[0], match[1] == card["category"]))
+        relevance, category = max(matches, key=lambda match: (match[0], match[1] == card["category"]), default=(0, ""))
         if relevance == 0:
             continue
 

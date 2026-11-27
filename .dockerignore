@@ -1,0 +1,12 @@
+.git
+.agents
+.codex
+.aws
+.env
+.venv
+data
+output
+**/__pycache__
+site/public
+site/resources/_gen
+site/.hugo_build.lock

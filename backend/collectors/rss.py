@@ -16,8 +16,9 @@ from pathlib import Path
 from urllib.parse import urljoin
 from xml.etree import ElementTree
 
-from backend.collectors.discovery import DEFAULT_INTERESTS, load_interests
-from backend.database import DEFAULT_DB, export_edition, read_edition, store_run
+from backend.collectors.discovery import DEFAULT_INTERESTS, search_sources
+from backend.database import DEFAULT_DB, export_edition, read_edition, store_run, title_key
+from backend.interests import PROFILE_NAME, load_active_interests
 from backend.main import (
     SITE_DIR,
     unique_object,
@@ -30,7 +31,10 @@ from backend.main import (
 
 DEFAULT_SOURCES = SITE_DIR.parent / "config" / "sources.json"
 MAX_FEED_BYTES = 2_000_000
+MAX_SOURCE_TEXT = 2400
+CONTENT_ENCODED = "{http://purl.org/rss/1.0/modules/content/}encoded"
 TIMEOUT_SECONDS = 10
+MISSING_SUMMARY = "Consulta l’articolo originale per i dettagli."
 LOG = logging.getLogger(__name__)
 
 
@@ -116,6 +120,14 @@ def plain_text(html):
                             if ord(char) >= 32 or char.isspace()).split())
 
 
+def clip_text(value, limit):
+    if len(value) <= limit:
+        return value
+    if value[limit].isspace():
+        return value[:limit]
+    return (value[:limit].rsplit(" ", 1)[0] or value[:limit]).rstrip()
+
+
 def read_publication_date(value):
     try:
         parsed = parsedate_to_datetime(value)
@@ -158,17 +170,23 @@ def parse_feed(payload, source, now):
         if not title:
             continue
         # Google News descriptions often repeat only the headline and publisher.
-        if search and description in {title, f"{title} {publisher_name}".strip(), f"{title} - {publisher_name}"}:
+        headline_keys = {title_key(title), title_key(f"{title} {publisher_name}")}
+        if search and title_key(description) in headline_keys:
             description = ""
-        if len(description) > 200:
-            description = description[:197].rsplit(" ", 1)[0] + "…"
+        content = plain_text(item.findtext(CONTENT_ENCODED, ""))
+        if title_key(content) in headline_keys:
+            content = ""
+        excerpt = clip_text(description, 199) + "…" if len(description) > 200 else description
         card = {
             "title": title,
             "category": source["category"],
-            "summary": description or "Consulta l’articolo originale per i dettagli.",
+            "summary": excerpt or MISSING_SUMMARY,
             "source_name": publisher_name or source["name"],
             "original_url": url,
         }
+        source_text = max((content, description), key=len)
+        if source_text and source_text != excerpt:
+            card["_rss_text"] = clip_text(source_text, MAX_SOURCE_TEXT)
         if published is not None:
             card["published_at"] = published.strftime("%Y-%m-%dT%H:%M:%SZ")
         if publisher is not None and publisher.get("url"):
@@ -229,19 +247,21 @@ def main(argv=None):
     parser.add_argument("--output", required=True, type=Path, help="file JSON di destinazione")
     parser.add_argument("--sources", default=DEFAULT_SOURCES, type=Path, help="configurazione dei feed")
     search = parser.add_mutually_exclusive_group()
-    search.add_argument("--interests", default=DEFAULT_INTERESTS, type=Path, help="configurazione YAML degli interessi")
+    search.add_argument("--interests", type=Path, help="sostituisce il profilo con un file YAML degli interessi")
     search.add_argument("--rss-only", action="store_true", help="usa solo i feed predefiniti")
     parser.add_argument("--db", default=DEFAULT_DB, type=Path, help="database SQLite")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     try:
         day = validate_date(args.date, "--date")
-        protected = {args.sources.resolve(), args.interests.resolve()}
+        protected = {args.sources.resolve(), DEFAULT_INTERESTS.resolve(), (SITE_DIR.parent / "data" / PROFILE_NAME).resolve()}
+        if args.interests is not None:
+            protected.add(args.interests.resolve())
         if protected.intersection({args.db.resolve(), args.output.resolve()}) or args.output.resolve() == args.db.resolve():
             raise ValueError("Database, configurazioni e JSON di uscita devono usare file distinti.")
         sources = load_sources(args.sources)
         if not args.rss_only:
-            sources.extend(load_interests(args.interests))
+            sources.extend(search_sources(load_active_interests(override=args.interests)))
         edition = collect(sources, day, datetime.now(timezone.utc), args.db)
         export_edition(edition, day, args.output)
     except (OSError, ValueError, sqlite3.Error) as error:

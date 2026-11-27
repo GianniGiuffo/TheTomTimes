@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+exec flock -n /app/data/briefing.lock python3 -m backend.pipeline \
+    --render-root /var/lib/thetomtimes --youtube-config /app/config/youtube.yaml \
+    --date "$(date +%F)" "$@"
